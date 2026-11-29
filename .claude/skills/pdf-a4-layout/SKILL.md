@@ -19,8 +19,11 @@ description: >-
 1. **ประกอบ HTML หน้า A4** ด้วย `buildA4Pages(title, subtitle, blocks)` — `blocks` คือ `[{ h, html }]`
    โดย `h` = ความสูงโดยประมาณ (px) ใช้จัดแบ่งหน้าอัตโนมัติ, `html` = เนื้อหา (การ์ด/กราฟ/ตาราง).
 2. **แสดงพรีวิว**: ใส่ HTML ที่ได้ลง container (เช่น `dangerouslySetInnerHTML` / `el.innerHTML`).
-3. **ดาวน์โหลด/พิมพ์**: เรียก `downloadA4Pdf(containerEl, filename)` (html2canvas ต่อ `.pdf-page` → jsPDF)
-   หรือ `printA4Iframe(html)` สำหรับสั่งพิมพ์ผ่านเบราว์เซอร์.
+3. **ดาวน์โหลด/พิมพ์**:
+   - `downloadA4Pdf(containerEl, filename)` — บันทึก PDF (html2canvas ต่อ `.pdf-page` → jsPDF)
+   - `downloadA4Jpg(containerEl, baseName)` — บันทึกเป็นรูป JPG (แต่ละหน้า = 1 ไฟล์)
+   - `printA4Pdf(containerEl)` — **สั่งพิมพ์แบบ WYSIWYG (แนะนำ)**: พิมพ์จากไฟล์ PDF ภาพที่ได้ → พรีวิวก่อนพิมพ์ตรงเป๊ะ ต่อเนื่อง ไม่เพี้ยน
+   - `printA4Iframe(html)` — สั่งพิมพ์ DOM ตรง ๆ (สำรอง เฉพาะหน้าที่ทำ `@media print` มาแล้ว)
 
 ไฟล์โค้ดพร้อมคัดลอก: `reference/pdf-layout.js` (การจัดหน้า + ดาวน์โหลด),
 `reference/charts.js` (กราฟแท่ง/เส้นแบบ static), `reference/table.js` (ตารางแบ่งหน้าจาก array).
@@ -54,6 +57,11 @@ description: >-
 8. **แปลง PDF แบบ fit-to-page**: `ratio = min(pdfW/canvasW, pdfH/canvasH)` เพื่อไม่ให้ภาพตกขอบ.
 
 9. **ตัวเลขร้อยละ**: จัดรูปแบบด้วย `fmtPct` (ทศนิยม 2 ตำแหน่ง, จำนวนเต็มไม่ใส่ทศนิยม) ให้สม่ำเสมอทุกจุด.
+
+10. **สั่งพิมพ์ให้ "ตรงพรีวิว" อย่าพิมพ์ DOM ของหน้า A4 แบบ fixed px ตรง ๆ**
+    หน้า `.pdf-page` ที่กว้าง 794px/สูง 1123px คงที่ เมื่อสั่งพิมพ์ผ่าน DOM เบราว์เซอร์มักสเกล/แบ่งหน้าเพี้ยน
+    (พรีวิวก่อนพิมพ์ไม่สวย/ไม่ต่อเนื่อง). ให้ **พิมพ์จากไฟล์ PDF ภาพที่เรนเดอร์แล้วแทน** — `printA4Pdf()`
+    ใช้ `pdf.autoPrint()` + เปิด `pdf.output('bloburl')` (ถ้าป๊อปอัปถูกบล็อก fallback เป็น iframe) จึงได้ผลลัพธ์ WYSIWYG ตรงกับไฟล์ที่บันทึก.
 
 ## หน้า A4 มาตรฐาน (px @ ~96dpi)
 
