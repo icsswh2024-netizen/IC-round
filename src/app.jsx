@@ -676,6 +676,62 @@
         }, 150);
       };
 
+      // --- บันทึกเป็นภาพ JPG (แต่ละหน้าเป็น 1 ไฟล์) ---
+      const triggerJPGDownloadFromPreview = () => {
+        setIsGeneratingPDF(true);
+        window.scrollTo(0, 0);
+        setTimeout(() => {
+          const wrapper = document.createElement('div');
+          wrapper.style.cssText = 'position:absolute;top:0;left:-9999px;width:794px;background:#ffffff;z-index:-9999;';
+          wrapper.innerHTML = pdfPreviewState.htmlContent;
+          document.body.appendChild(wrapper);
+          setTimeout(async () => {
+            try {
+              const pages = wrapper.querySelectorAll('.pdf-page');
+              const base = (pdfPreviewState.filename || 'document').replace(/\.pdf$/i, '');
+              for (let i = 0; i < pages.length; i++) {
+                const oS = pages[i].style.boxShadow, oM = pages[i].style.margin;
+                pages[i].style.boxShadow = 'none'; pages[i].style.margin = '0';
+                const canvas = await window.html2canvas(pages[i], { scale: 2, useCORS: true, letterRendering: true, backgroundColor: '#ffffff' });
+                pages[i].style.boxShadow = oS; pages[i].style.margin = oM;
+                const link = document.createElement('a');
+                link.href = canvas.toDataURL('image/jpeg', 0.95);
+                link.download = pages.length > 1 ? `${base}_หน้า${i + 1}.jpg` : `${base}.jpg`;
+                document.body.appendChild(link); link.click(); document.body.removeChild(link);
+                await new Promise(r => setTimeout(r, 350)); // เว้นจังหวะกันเบราว์เซอร์บล็อกดาวน์โหลดหลายไฟล์
+              }
+              if (document.body.contains(wrapper)) document.body.removeChild(wrapper);
+              setIsGeneratingPDF(false);
+              setPdfPreviewState(prev => ({ ...prev, isOpen: false }));
+            } catch (err) {
+              console.error("JPG generation error:", err);
+              if (document.body.contains(wrapper)) document.body.removeChild(wrapper);
+              setIsGeneratingPDF(false);
+              showPopup({ title: 'เกิดข้อผิดพลาด', message: 'ไม่สามารถสร้างไฟล์ JPG ได้', type: 'error' });
+            }
+          }, 300);
+        }, 150);
+      };
+
+      // --- สั่งพิมพ์จากพรีวิว (เปิดหน้าต่างพิมพ์ของเบราว์เซอร์) ---
+      const triggerPrintFromPreview = () => {
+        const iframe = document.createElement('iframe');
+        iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+        document.body.appendChild(iframe);
+        const doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${(pdfPreviewState.filename || 'print').replace(/\.pdf$/i, '')}</title>`
+          + `<style>@page{size:A4;margin:0;}html,body{margin:0;padding:0;background:#fff;font-family:'Sarabun',sans-serif;}`
+          + `#pdf-pages-container{background:#fff!important;padding:0!important;gap:0!important;}`
+          + `.pdf-page{box-shadow:none!important;margin:0 auto!important;page-break-after:always;break-after:page;}`
+          + `.pdf-page:last-child{page-break-after:auto;}</style></head><body>${pdfPreviewState.htmlContent}</body></html>`);
+        doc.close();
+        setTimeout(() => {
+          try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch (e) { console.error(e); }
+          setTimeout(() => { try { document.body.removeChild(iframe); } catch (e) {} }, 1500);
+        }, 600);
+      };
+
       // --- ฟังก์ชันสร้างโครงสร้าง HTML Table แบ่งเป็นหน้า A4 (Pagination) พร้อมทวน Header ---
       // สร้าง HTML ช่องลงนามทีม IPC (แสดงเฉพาะผู้ประเมินจริงที่มีชื่อในชีต "ลงนาม") ต่อท้ายเอกสาร
       const buildSignatureHtml = (signers) => {
@@ -2613,10 +2669,21 @@
             XLSX.writeFile(wb, `ผลประเมินรวมโรงพยาบาล_${dashType || 'ภาพรวมทุกมาตรฐาน'}_${new Date().getTime()}.xlsx`);
          };
 
+         // หมายเหตุหน่วยเสี่ยง (ตัวหาร) สำหรับติดท้ายเอกสาร เมื่อเปิดโหมดเฉลี่ยเฉพาะหน่วยเสี่ยง
+         const riskNoteHtml = () => {
+            if (!appSettings.riskAvgEnabled) return '';
+            const byType = appSettings.riskUnitsByType || {};
+            const lines = [];
+            if (dashType) { const u = byType[dashType] || []; if (u.length) lines.push(`<b>${dashType}</b>: ${u.join(', ')}`); }
+            else { Object.keys(byType).forEach(t => { if ((byType[t] || []).length) lines.push(`<b>${t}</b>: ${byType[t].join(', ')}`); }); }
+            if (!lines.length) return '';
+            return `<div style="margin-top:18px;padding:14px 18px;border:2px dashed #e9c460;border-radius:14px;background:#fffbea;font-family:'Sarabun',sans-serif;font-size:11pt;color:#6b5600;line-height:1.6;"><b>หมายเหตุ:</b> ค่าเฉลี่ย/คะแนนรวมในรายงานนี้คิด<u>เฉพาะหน่วยเสี่ยง (ตัวหาร)</u> ดังนี้<br>${lines.join('<br>')}</div>`;
+         };
+
          const handleGenerateHospitalPDF = () => {
             const wsData = getHospitalExcelData(true);
             if (wsData.length === 0) return;
-            const html = buildHTMLFromData(wsData, "<span style='font-size: 16pt; line-height: 1.3;'>สรุปผลการประเมินตามมาตรฐาน<br>การควบคุมและป้องกันการติดเชื้อในโรงพยาบาล</span>", "โรงพยาบาลศรีสังวรสุโขทัย", buildSignatureHtml(docSigners));
+            const html = buildHTMLFromData(wsData, "<span style='font-size: 16pt; line-height: 1.3;'>สรุปผลการประเมินตามมาตรฐาน<br>การควบคุมและป้องกันการติดเชื้อในโรงพยาบาล</span>", "โรงพยาบาลศรีสังวรสุโขทัย", riskNoteHtml() + buildSignatureHtml(docSigners));
             setPdfPreviewState({ 
                 isOpen: true, 
                 htmlContent: html, 
@@ -3033,7 +3100,7 @@
                {(records.length > 0 || (!dashType && (crossTabStats.deptList.length > 0 || roleCrossTabStats.deptRoleList.length > 0))) && (
                   <div className="max-w-7xl mx-auto w-full px-4 mt-8 mb-10 print:hidden flex flex-wrap justify-end gap-4">
                      <button onClick={handleExportHospitalExcel} className="flex items-center justify-center gap-2 px-8 py-3.5 bg-[#8ab278] text-white rounded-xl font-bold text-lg hover:bg-[#729c60] transition-colors shadow-md hover:shadow-lg"><Download className="w-6 h-6" /> Export Excel</button>
-                     <button onClick={handleGenerateHospitalPDF} disabled={isGeneratingPDF} className={`flex items-center justify-center gap-2 px-8 py-3.5 text-white rounded-xl font-bold text-lg transition-colors shadow-md hover:shadow-lg ${isGeneratingPDF ? 'bg-slate-400 cursor-not-allowed' : 'bg-[#f1a164] hover:bg-[#de8f55]'}`}><Loader2 className={`w-6 h-6 animate-spin ${!isGeneratingPDF && 'hidden'}`} /><FileText className={`w-6 h-6 ${isGeneratingPDF && 'hidden'}`} /> แสดงตัวอย่าง PDF</button>
+                     <button onClick={handleGenerateHospitalPDF} disabled={isGeneratingPDF} className={`flex items-center justify-center gap-2 px-8 py-3.5 text-white rounded-xl font-black text-lg shadow-lg transition-all hover:shadow-xl hover:brightness-110 ${isGeneratingPDF ? 'bg-slate-400 cursor-not-allowed' : 'bg-gradient-to-r from-[#16bba6] via-[#238885] to-[#285c6c]'}`}><Loader2 className={`w-6 h-6 animate-spin ${!isGeneratingPDF && 'hidden'}`} /><FileText className={`w-6 h-6 ${isGeneratingPDF && 'hidden'}`} /> พรีวิว &amp; บันทึก (PDF / JPG / พิมพ์)</button>
                   </div>
                )}
                   </div>
@@ -3525,6 +3592,15 @@
          const handleGenerateHistoryPDF = () => {
             const isSummary = historyTab === 'summary' || historyTab === 'summaryICN';
             const historySigners = (src) => (signatures || []).filter(s => { const nm = String(s.name).trim(); return src.some(r => String(r.assessorName || '').trim() === nm); });
+            // หมายเหตุหน่วยเสี่ยง (ตัวหาร) — ติดท้ายเมื่อเปิดโหมดเฉลี่ยเฉพาะหน่วยเสี่ยง (ใช้กับแท็บสรุป/รายข้อ)
+            const riskNoteHtml = () => {
+               if (!appSettings.riskAvgEnabled) return '';
+               const byType = appSettings.riskUnitsByType || {};
+               const lines = [];
+               Object.keys(byType).forEach(t => { if ((byType[t] || []).length) lines.push(`<b>${t}</b>: ${byType[t].join(', ')}`); });
+               if (!lines.length) return '';
+               return `<div style="margin-top:18px;padding:14px 18px;border:2px dashed #e9c460;border-radius:14px;background:#fffbea;font-family:'Sarabun',sans-serif;font-size:11pt;color:#6b5600;line-height:1.6;"><b>หมายเหตุ:</b> สรุป/กราฟนี้คิด<u>เฉพาะหน่วยเสี่ยง (ตัวหาร)</u> ดังนี้<br>${lines.join('<br>')}</div>`;
+            };
 
             if (isSummary) {
                if (!summaryStats || summaryStats.totalRecords === 0) {
@@ -3542,6 +3618,8 @@
                if (st.typeAverages && st.typeAverages.length) barCard('คะแนนเฉลี่ยแยกตามประเภทแบบประเมิน', '', st.typeAverages.map(s => ({ label: s.type, value: s.avg, count: s.count, people: s.peopleCount })));
                Object.keys(st.deptTypeAveragesByType || {}).forEach(type => { const arr = st.deptTypeAveragesByType[type]; if (arr && arr.length) barCard(`คะแนนเฉลี่ยแยกตามประเภทหน่วยงาน - ${type}`, '', arr.map(s => ({ label: s.deptType, value: s.avg, count: s.count, people: s.peopleCount }))); });
                Object.keys(st.deptAveragesByType || {}).forEach(type => { const arr = st.deptAveragesByType[type]; if (arr && arr.length) barCard(`คะแนนเฉลี่ยแยกตามหน่วยงาน - ${type}`, '', arr.map(s => ({ label: s.department, value: s.avg, count: s.count, people: s.peopleCount }))); });
+               const _rn = riskNoteHtml();
+               if (_rn) blocks.push({ h: 150, html: _rn });
                const sigHtml = buildSignatureHtml(historySigners(summarySource));
                if (sigHtml) blocks.push({ h: 230, html: sigHtml });
                const html = buildChartPages("สรุปภาพรวมผลการประเมินมาตรฐาน IC", `โรงพยาบาลศรีสังวรสุโขทัย — ${scope}`, blocks);
@@ -3563,7 +3641,7 @@
                      });
                   });
                });
-               const html = buildHTMLFromData(wsData, "สรุปผลการประเมินรายข้อ มาตรฐาน IC", 'โรงพยาบาลศรีสังวรสุโขทัย', buildSignatureHtml(historySigners(summarySource)));
+               const html = buildHTMLFromData(wsData, "สรุปผลการประเมินรายข้อ มาตรฐาน IC", 'โรงพยาบาลศรีสังวรสุโขทัย', riskNoteHtml() + buildSignatureHtml(historySigners(summarySource)));
                setPdfPreviewState({ isOpen: true, htmlContent: html, filename: `สรุปรายข้อ_${new Date().getTime()}.pdf` });
                return;
             }
@@ -3630,7 +3708,7 @@
                        <h2 className="text-3xl font-black text-[#32355c] flex items-center gap-3"><Clock className="w-8 h-8 text-[#285c6c] print:hidden"/> ประวัติการบันทึกการประเมิน</h2>
                        <div className="flex gap-3 self-start md:self-auto flex-wrap print:hidden">
                            <button onClick={handleExportHistoryExcel} className="text-white bg-[#8ab278] hover:bg-[#729c60] px-5 py-3 rounded-xl text-base flex items-center justify-center gap-2 transition-colors font-bold shadow-md"><Download className="w-5 h-5"/> Export Excel</button>
-                           <button onClick={handleGenerateHistoryPDF} disabled={isGeneratingPDF} className={`text-white px-5 py-3 rounded-xl text-base flex items-center justify-center gap-2 transition-colors font-bold shadow-md ${isGeneratingPDF ? 'bg-slate-400 cursor-not-allowed' : 'bg-[#f1a164] hover:bg-[#de8f55]'}`}><Loader2 className={`w-5 h-5 animate-spin ${!isGeneratingPDF && 'hidden'}`}/><FileText className={`w-5 h-5 ${isGeneratingPDF && 'hidden'}`}/> แสดงพรีวิว PDF</button>
+                           <button onClick={handleGenerateHistoryPDF} disabled={isGeneratingPDF} className={`text-white px-5 py-3 rounded-xl text-base flex items-center justify-center gap-2 transition-all font-black shadow-md hover:shadow-lg hover:brightness-110 ${isGeneratingPDF ? 'bg-slate-400 cursor-not-allowed' : 'bg-gradient-to-r from-[#16bba6] via-[#238885] to-[#285c6c]'}`}><Loader2 className={`w-5 h-5 animate-spin ${!isGeneratingPDF && 'hidden'}`}/><FileText className={`w-5 h-5 ${isGeneratingPDF && 'hidden'}`}/> พรีวิว &amp; บันทึก (PDF/JPG/พิมพ์)</button>
                            <button onClick={() => handleFetchBackup(false, false)} disabled={isFetchingBackup} className={`text-white bg-[#238885] hover:bg-[#16bba6] px-5 py-3 rounded-xl text-base flex items-center justify-center gap-2 transition-colors font-bold shadow-md ${isFetchingBackup ? 'opacity-50 cursor-not-allowed' : ''}`}><Loader2 className={`w-5 h-5 animate-spin ${!isFetchingBackup && 'hidden'}`}/><CloudDownload className={`w-5 h-5 ${isFetchingBackup && 'hidden'}`}/> {isFetchingBackup ? 'กำลังดึงข้อมูล...' : 'ดึงข้อมูลจาก Cloud'}</button>
                            <button onClick={handleDeleteAllRecords} className="text-rose-600 bg-rose-50 hover:bg-rose-600 hover:text-white px-5 py-3 rounded-xl text-base flex items-center justify-center gap-2 transition-colors border-2 border-rose-200 font-bold shadow-sm"><Trash2 className="w-5 h-5"/> ล้างประวัติทั้งหมด</button>
                            <button onClick={() => setIsHistoryAuthenticated(false)} className="text-gray-600 hover:bg-gray-100 px-5 py-3 rounded-xl text-base flex items-center justify-center gap-2 transition-colors border-2 border-gray-300 font-bold shadow-sm"><LogOut className="w-5 h-5"/> ออกจากระบบ</button>
@@ -3834,6 +3912,9 @@
                             ))}
                         </div>
                     )}
+                    <div className="mt-8 pt-6 border-t-2 border-gray-100 flex justify-center print:hidden">
+                       <button onClick={handleGenerateHistoryPDF} disabled={isGeneratingPDF} className={`flex items-center justify-center gap-2 px-8 py-3.5 text-white rounded-xl font-black text-lg shadow-lg transition-all hover:shadow-xl hover:brightness-110 ${isGeneratingPDF ? 'bg-slate-400 cursor-not-allowed' : 'bg-gradient-to-r from-[#16bba6] via-[#238885] to-[#285c6c]'}`}><FileText className="w-6 h-6" /> พรีวิว &amp; บันทึก (PDF / JPG / พิมพ์)</button>
+                    </div>
                  </div>
               </div>
            </div>
@@ -3859,12 +3940,14 @@
            {pdfPreviewState.isOpen && (
               <div className="fixed inset-0 z-[10000] flex flex-col bg-slate-900/90 backdrop-blur-sm p-4 sm:p-8">
                  <div className="flex justify-between items-center bg-white p-4 rounded-t-2xl max-w-5xl mx-auto w-full shadow-lg shrink-0">
-                    <h3 className="text-xl font-black text-[#32355c] flex items-center gap-2"><FileText className="w-6 h-6 text-[#16bba6]"/> แสดงพรีวิว PDF ก่อนบันทึก</h3>
-                    <div className="flex gap-3">
-                       <button onClick={() => setPdfPreviewState(prev => ({...prev, isOpen: false}))} disabled={isGeneratingPDF} className="px-5 py-2.5 rounded-xl font-bold text-slate-600 bg-gray-100 hover:bg-gray-200 transition-colors disabled:opacity-50">ยกเลิกบันทึก</button>
-                       <button onClick={() => triggerPDFDownloadFromPreview()} disabled={isGeneratingPDF} className="px-5 py-2.5 rounded-xl font-bold text-white bg-[#f1a164] hover:bg-[#de8f55] transition-colors shadow-md flex items-center gap-2">
+                    <h3 className="text-lg md:text-xl font-black text-[#32355c] flex items-center gap-2 shrink-0"><FileText className="w-6 h-6 text-[#16bba6]"/> <span className="hidden sm:inline">พรีวิวเอกสาร</span> <span className="sm:hidden">พรีวิว</span></h3>
+                    <div className="flex gap-2 flex-wrap justify-end">
+                       <button onClick={() => setPdfPreviewState(prev => ({...prev, isOpen: false}))} disabled={isGeneratingPDF} className="px-4 py-2.5 rounded-xl font-bold text-slate-600 bg-gray-100 hover:bg-gray-200 transition-colors disabled:opacity-50">ยกเลิก</button>
+                       <button onClick={triggerPrintFromPreview} disabled={isGeneratingPDF} className="px-4 py-2.5 rounded-xl font-bold text-white bg-gradient-to-r from-[#32355c] to-[#285c6c] hover:brightness-110 transition-all shadow-md flex items-center gap-2 disabled:opacity-50"><Printer className="w-5 h-5"/> <span className="hidden sm:inline">สั่งพิมพ์</span><span className="sm:hidden">พิมพ์</span></button>
+                       <button onClick={triggerJPGDownloadFromPreview} disabled={isGeneratingPDF} className="px-4 py-2.5 rounded-xl font-bold text-white bg-gradient-to-r from-[#16bba6] to-[#238885] hover:brightness-110 transition-all shadow-md flex items-center gap-2 disabled:opacity-50">{isGeneratingPDF ? <Loader2 className="w-5 h-5 animate-spin"/> : <Download className="w-5 h-5"/>} JPG</button>
+                       <button onClick={() => triggerPDFDownloadFromPreview()} disabled={isGeneratingPDF} className="px-4 py-2.5 rounded-xl font-bold text-white bg-gradient-to-r from-[#f1a164] to-[#de8f55] hover:brightness-110 transition-all shadow-md flex items-center gap-2 disabled:opacity-50">
                           {isGeneratingPDF ? <Loader2 className="w-5 h-5 animate-spin"/> : <Download className="w-5 h-5"/>}
-                          {isGeneratingPDF ? 'กำลังสร้าง...' : 'บันทึก PDF'}
+                          {isGeneratingPDF ? 'กำลังสร้าง...' : 'PDF'}
                        </button>
                     </div>
                  </div>
