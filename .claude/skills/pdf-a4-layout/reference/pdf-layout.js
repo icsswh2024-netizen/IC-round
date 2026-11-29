@@ -46,16 +46,15 @@ export function buildA4Pages(title, subtitle, blocks, opts = {}) {
   return html;
 }
 
-// ---------- ดาวน์โหลด PDF: ถ่ายภาพแต่ละ .pdf-page ด้วย html2canvas → jsPDF ----------
+// ---------- แกนกลาง: ถ่ายภาพแต่ละ .pdf-page ด้วย html2canvas → ประกอบเป็น jsPDF (คืน object) ----------
 // container = element ที่มี .pdf-page อยู่ข้างใน (เช่น div ที่ใส่ผล buildA4Pages)
-export async function downloadA4Pdf(container, filename = 'document.pdf', scale = 2) {
+export async function renderA4ToPdf(container, scale = 2) {
   if (!window.html2canvas || !window.jspdf) throw new Error('ต้องโหลด html2canvas + jspdf ก่อน');
   const { jsPDF } = window.jspdf;
   const pdf = new jsPDF('p', 'mm', 'a4');
   const pdfW = pdf.internal.pageSize.getWidth();
   const pdfH = pdf.internal.pageSize.getHeight();
   const pages = container.querySelectorAll('.pdf-page');
-
   for (let i = 0; i < pages.length; i++) {
     if (i > 0) pdf.addPage();
     const el = pages[i];
@@ -67,12 +66,54 @@ export async function downloadA4Pdf(container, filename = 'document.pdf', scale 
     // fit-to-page กันภาพตกขอบ
     const ratio = Math.min(pdfW / canvas.width, pdfH / canvas.height);
     const w = canvas.width * ratio, h = canvas.height * ratio;
-    pdf.addImage(img, 'JPEG', (pdfW - w) / 2, 0, w, h);
+    pdf.addImage(img, 'JPEG', (pdfW - w) / 2, (pdfH - h) / 2, w, h);
   }
+  return pdf;
+}
+
+// ---------- ดาวน์โหลด PDF ----------
+export async function downloadA4Pdf(container, filename = 'document.pdf', scale = 2) {
+  const pdf = await renderA4ToPdf(container, scale);
   pdf.save(filename);
 }
 
-// ---------- สั่งพิมพ์ผ่านเบราว์เซอร์ (สำหรับหน้า HTML เต็ม ๆ ที่มี @media print) ----------
+// ---------- บันทึกเป็นรูป JPG (แต่ละ .pdf-page = 1 ไฟล์) ----------
+export async function downloadA4Jpg(container, baseName = 'document', scale = 2) {
+  if (!window.html2canvas) throw new Error('ต้องโหลด html2canvas ก่อน');
+  const pages = container.querySelectorAll('.pdf-page');
+  for (let i = 0; i < pages.length; i++) {
+    const el = pages[i];
+    const oShadow = el.style.boxShadow, oMargin = el.style.margin;
+    el.style.boxShadow = 'none'; el.style.margin = '0';
+    const canvas = await window.html2canvas(el, { scale, useCORS: true, backgroundColor: '#ffffff', letterRendering: true });
+    el.style.boxShadow = oShadow; el.style.margin = oMargin;
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/jpeg', 0.95);
+    a.download = pages.length > 1 ? `${baseName}_p${i + 1}.jpg` : `${baseName}.jpg`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    await new Promise(r => setTimeout(r, 350)); // เว้นจังหวะกันเบราว์เซอร์บล็อกดาวน์โหลดหลายไฟล์
+  }
+}
+
+// ---------- สั่งพิมพ์แบบ WYSIWYG (แนะนำ): พิมพ์จากไฟล์ PDF ภาพที่ได้ ----------
+// พรีวิวก่อนพิมพ์จะตรงกับเอกสารเป๊ะ ต่อเนื่อง ไม่เพี้ยน (ต่างจากการพิมพ์ DOM ที่หน้า A4 แบบ fixed px
+// มักแบ่งหน้า/สเกลเพี้ยนในไดอะล็อกพิมพ์). ต้องมี html2canvas + jspdf.
+export async function printA4Pdf(container, scale = 2) {
+  const pdf = await renderA4ToPdf(container, scale);
+  pdf.autoPrint();
+  const url = pdf.output('bloburl');
+  const win = window.open(url, '_blank');
+  if (!win) { // ป๊อปอัปถูกบล็อก → พิมพ์ผ่าน iframe ซ่อน
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed; right:0; bottom:0; width:0; height:0; border:0;';
+    iframe.src = url;
+    iframe.onload = () => setTimeout(() => { try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch (e) {} }, 400);
+    document.body.appendChild(iframe);
+  }
+}
+
+// ---------- สั่งพิมพ์ DOM ตรง ๆ (สำรอง) — ง่ายแต่พรีวิวพิมพ์อาจเพี้ยน/ไม่ต่อเนื่องกับหน้า A4 แบบ fixed px ----------
+// ใช้กับหน้า HTML ที่ออกแบบด้วย @media print/@page มาแล้วเท่านั้น ไม่เหมาะกับ .pdf-page ขนาดคงที่
 export function printA4Iframe(fullHtmlDoc) {
   const iframe = document.createElement('iframe');
   iframe.style.cssText = 'position:fixed; right:0; bottom:0; width:0; height:0; border:0;';
