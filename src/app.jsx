@@ -713,23 +713,60 @@
         }, 150);
       };
 
-      // --- สั่งพิมพ์จากพรีวิว (เปิดหน้าต่างพิมพ์ของเบราว์เซอร์) ---
+      // --- สั่งพิมพ์จากพรีวิว ---
+      // ใช้วิธีเดียวกับบันทึก PDF (html2canvas → ภาพ → jsPDF) แล้วสั่งพิมพ์ไฟล์ PDF นั้นเลย
+      // เพื่อให้พรีวิวก่อนพิมพ์ "ตรงกับเอกสารเป๊ะ ต่อเนื่อง ไม่เพี้ยน" (ไม่พิมพ์จาก DOM ที่แบ่งหน้าเพี้ยน)
       const triggerPrintFromPreview = () => {
-        const iframe = document.createElement('iframe');
-        iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-        document.body.appendChild(iframe);
-        const doc = iframe.contentWindow.document;
-        doc.open();
-        doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${(pdfPreviewState.filename || 'print').replace(/\.pdf$/i, '')}</title>`
-          + `<style>@page{size:A4;margin:0;}html,body{margin:0;padding:0;background:#fff;font-family:'Sarabun',sans-serif;}`
-          + `#pdf-pages-container{background:#fff!important;padding:0!important;gap:0!important;}`
-          + `.pdf-page{box-shadow:none!important;margin:0 auto!important;page-break-after:always;break-after:page;}`
-          + `.pdf-page:last-child{page-break-after:auto;}</style></head><body>${pdfPreviewState.htmlContent}</body></html>`);
-        doc.close();
+        if (!window.html2canvas || !window.jspdf) {
+          showPopup({ title: 'ต้องออนไลน์', message: 'การสั่งพิมพ์ต้องเชื่อมต่ออินเทอร์เน็ต (โหลดตัวช่วยสร้างเอกสาร) ลองใหม่อีกครั้งครับ', type: 'error' });
+          return;
+        }
+        setIsGeneratingPDF(true);
+        window.scrollTo(0, 0);
         setTimeout(() => {
-          try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch (e) { console.error(e); }
-          setTimeout(() => { try { document.body.removeChild(iframe); } catch (e) {} }, 1500);
-        }, 600);
+          const wrapper = document.createElement('div');
+          wrapper.style.cssText = 'position:absolute;top:0;left:-9999px;width:794px;background:#ffffff;z-index:-9999;';
+          wrapper.innerHTML = pdfPreviewState.htmlContent;
+          document.body.appendChild(wrapper);
+          setTimeout(async () => {
+            try {
+              const pages = wrapper.querySelectorAll('.pdf-page');
+              const { jsPDF } = window.jspdf;
+              const pdf = new jsPDF('p', 'mm', 'a4');
+              const pdfW = pdf.internal.pageSize.getWidth(), pdfH = pdf.internal.pageSize.getHeight();
+              for (let i = 0; i < pages.length; i++) {
+                if (i > 0) pdf.addPage();
+                const oS = pages[i].style.boxShadow, oM = pages[i].style.margin;
+                pages[i].style.boxShadow = 'none'; pages[i].style.margin = '0';
+                const canvas = await window.html2canvas(pages[i], { scale: 2, useCORS: true, letterRendering: true, backgroundColor: '#ffffff' });
+                pages[i].style.boxShadow = oS; pages[i].style.margin = oM;
+                const img = canvas.toDataURL('image/jpeg', 1.0);
+                const ratio = Math.min(pdfW / canvas.width, pdfH / canvas.height);
+                const w = canvas.width * ratio, h = canvas.height * ratio;
+                pdf.addImage(img, 'JPEG', (pdfW - w) / 2, (pdfH - h) / 2, w, h);
+              }
+              if (document.body.contains(wrapper)) document.body.removeChild(wrapper);
+              pdf.autoPrint();
+              const url = pdf.output('bloburl');
+              const win = window.open(url, '_blank');
+              if (!win) {
+                // ป๊อปอัปถูกบล็อก → พิมพ์ผ่าน iframe ซ่อนแทน
+                const iframe = document.createElement('iframe');
+                iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+                iframe.src = url;
+                iframe.onload = () => { setTimeout(() => { try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch (e) {} }, 400); };
+                document.body.appendChild(iframe);
+              }
+              setIsGeneratingPDF(false);
+              setPdfPreviewState(prev => ({ ...prev, isOpen: false }));
+            } catch (err) {
+              console.error("Print error:", err);
+              if (document.body.contains(wrapper)) document.body.removeChild(wrapper);
+              setIsGeneratingPDF(false);
+              showPopup({ title: 'เกิดข้อผิดพลาด', message: 'สั่งพิมพ์ไม่สำเร็จ ลองใช้ปุ่ม "PDF" บันทึกไฟล์แล้วพิมพ์แทนได้ครับ', type: 'error' });
+            }
+          }, 300);
+        }, 150);
       };
 
       // --- ฟังก์ชันสร้างโครงสร้าง HTML Table แบ่งเป็นหน้า A4 (Pagination) พร้อมทวน Header ---
