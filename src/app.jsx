@@ -3696,18 +3696,40 @@
 
             if (historyTab === 'items') {
                if (!itemSummary.length) { showPopup({ title: 'ไม่มีข้อมูล', message: 'ยังไม่มีข้อมูลสำหรับสรุปรายข้อตามเงื่อนไขที่เลือก', type: 'info' }); return; }
-               const wsData = [];
-               wsData.push(["สรุปผลการประเมินรายข้อ มาตรฐาน IC", "โรงพยาบาลศรีสังวรสุโขทัย"]);
-               wsData.push([]);
-               wsData.push(["แบบประเมิน", "หมวด", "ข้อ", "รายการประเมิน", "ปฏิบัติ", "ไม่ปฏิบัติ", "NA", "ร้อยละ"]);
+               // พรีเมียมแบบ Dashboard: การ์ดแยกตามแบบประเมิน + แถบร้อยละสีตามเกณฑ์ (ตรงกับตารางบนหน้าจอ)
+               const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+               const ROWH = 34, SECH = 32, CHUNK = 16;
+               const thead = `<thead><tr style="background:#e2e8f0;color:#334155;font-size:10pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;"><th style="padding:8px 10px;width:42px;text-align:center;">ข้อ</th><th style="padding:8px 10px;text-align:left;">รายการประเมิน</th><th style="padding:8px 10px;width:58px;text-align:center;">ปฏิบัติ</th><th style="padding:8px 10px;width:62px;text-align:center;">ไม่ปฏิบัติ</th><th style="padding:8px 10px;width:42px;text-align:center;">NA</th><th style="padding:8px 10px;width:180px;text-align:right;">ร้อยละการปฏิบัติ</th></tr></thead>`;
+               const barBar = (c) => `background:#285c6c;color:#fff;padding:12px 20px;border-radius:14px 14px 0 0;font-weight:800;font-size:15pt;display:flex;justify-content:space-between;align-items:center;-webkit-print-color-adjust:exact;print-color-adjust:exact;`;
+               const blocks = [];
                itemSummary.forEach(t => {
+                  const rows = [];
                   t.sections.forEach(sec => {
+                     rows.push({ h: SECH, html: `<tr style="background:#f1f5f9;-webkit-print-color-adjust:exact;print-color-adjust:exact;"><td colspan="6" style="padding:8px 12px;font-weight:800;color:#285c6c;font-size:11pt;">${esc(sec.title)}</td></tr>` });
                      sec.items.forEach(it => {
-                        wsData.push([t.type, sec.title, it.id, it.text || ('ข้อ ' + it.id), it.done, it.notDone, it.na, it.percent === null ? 'NA ทั้งหมด' : fmtPct(it.percent) + '%']);
+                        const pct = it.percent, col = scoreHex(pct);
+                        const bar = pct === null
+                           ? `<div style="text-align:right;color:#94a3b8;font-weight:700;font-size:9pt;">NA ทั้งหมด</div>`
+                           : `<div style="display:flex;align-items:center;gap:8px;justify-content:flex-end;"><div style="height:9px;border-radius:999px;background:#e5e7eb;overflow:hidden;width:108px;"><div style="width:${pct}%;height:100%;background:${col};border-radius:999px;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div></div><span style="font-weight:800;color:${col};width:54px;text-align:right;">${fmtPct(pct)}%</span></div>`;
+                        rows.push({ h: ROWH, html: `<tr style="border-bottom:1px solid #f1f5f9;font-size:10pt;"><td style="padding:7px 10px;text-align:center;font-weight:700;color:#64748b;">${esc(it.id)}</td><td style="padding:7px 10px;color:#1e293b;overflow-wrap:anywhere;word-break:break-word;">${esc(it.text || ('ข้อ ' + it.id))}</td><td style="padding:7px 10px;text-align:center;font-weight:700;color:#15803d;">${it.done}</td><td style="padding:7px 10px;text-align:center;font-weight:700;color:#e11d48;">${it.notDone}</td><td style="padding:7px 10px;text-align:center;color:#94a3b8;">${it.na}</td><td style="padding:7px 10px;">${bar}</td></tr>` });
                      });
                   });
+                  for (let i = 0; i < rows.length; i += CHUNK) {
+                     const chunk = rows.slice(i, i + CHUNK);
+                     const isFirst = i === 0, isLast = i + CHUNK >= rows.length;
+                     const topBar = isFirst
+                        ? `<div style="${barBar()}"><span>${esc(t.type)}</span><span style="font-size:11pt;font-weight:700;background:rgba(255,255,255,0.18);padding:4px 12px;border-radius:999px;">${t.count} ครั้ง</span></div>`
+                        : `<div style="${barBar()}font-size:12pt;opacity:0.92;"><span>${esc(t.type)} (ต่อ)</span></div>`;
+                     const h = 52 + 40 + chunk.reduce((a, r) => a + r.h, 0);
+                     const radius = isLast ? '0 0 14px 14px' : '0';
+                     blocks.push({ h, html: `<div style="margin-bottom:18px;">${topBar}<div style="border:2px solid #e5e7eb;border-top:none;border-radius:${radius};overflow:hidden;"><table style="width:100%;border-collapse:collapse;font-family:'Sarabun',sans-serif;color:#000;">${thead}<tbody>${chunk.map(r => r.html).join('')}</tbody></table></div></div>` });
+                  }
                });
-               const html = buildHTMLFromData(wsData, "สรุปผลการประเมินรายข้อ มาตรฐาน IC", 'โรงพยาบาลศรีสังวรสุโขทัย', riskNoteHtml() + buildSignatureHtml(historySigners(summarySource)));
+               const _rn = riskNoteHtml();
+               if (_rn) blocks.push({ h: 150, html: _rn });
+               const sigHtml = buildSignatureHtml(historySigners(summarySource));
+               if (sigHtml) blocks.push({ h: 230, html: sigHtml });
+               const html = buildChartPages("สรุปผลการประเมินรายข้อ มาตรฐาน IC", "โรงพยาบาลศรีสังวรสุโขทัย", blocks);
                setPdfPreviewState({ isOpen: true, htmlContent: html, filename: `สรุปรายข้อ_${new Date().getTime()}.pdf` });
                return;
             }
