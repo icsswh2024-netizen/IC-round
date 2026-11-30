@@ -3684,6 +3684,9 @@
             const overall = fmtPct(agg.OVERALL?.percent || 0);
             return `<div><div style="font-size:17pt; font-weight:900; color:#285c6c; border-bottom:2px solid #eef2f6; padding-bottom:10px; margin-bottom:16px;">ภาพรวมการปฏิบัติตาม Bundle - ${_e(type)}</div><div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:center;">${boxes}</div><div style="margin-top:20px; background:#f8fafc; border:2px solid #e5e7eb; border-radius:16px; padding:16px 20px; display:flex; justify-content:space-between; align-items:center;"><div><div style="font-size:14pt; font-weight:900; color:#1e293b;">คะแนน Bundle เฉลี่ยภาพรวม (${_e(type)}) <span style="font-size:11pt; font-weight:700; color:#64748b;">(รวม ${itemCount} ข้อ)</span></div><div style="font-size:11pt; font-weight:700; color:#c2651b; margin-top:4px;">ร้อยละของส่วนที่เหลือ: ${100 - (parseInt(agg.OVERALL?.percent) || 0)}%</div></div><div style="font-size:30pt; font-weight:900; color:#238885;">${overall}%</div></div></div>`;
          };
+         // ตัวสำรองว่าง: ให้การ์ดสรุป + ปุ่มพรีวิว/บันทึก แสดงได้เสมอแม้ยังไม่มีข้อมูล (ไม่มีเงื่อนไข)
+         const EMPTY_SUMMARY = { totalRecords: 0, totalPeople: 0, overallAvg: 0, typeAverages: [], deptTypeAveragesByType: {}, deptAveragesByType: {}, bundleAveragesByType: {} };
+         const summaryView = summaryStats || EMPTY_SUMMARY;
 
          const handleGenerateHistoryPDF = () => {
             const isSummary = historyTab === 'summary' || historyTab === 'summaryICN';
@@ -3939,28 +3942,28 @@
                     )}
 
                     {(historyTab === 'summary' || historyTab === 'summaryICN') && (!summaryStats || summaryStats.totalRecords === 0) && (
-                       <div className="text-center py-16 text-slate-400 font-medium text-lg">ยังไม่มีข้อมูลสำหรับ{historyTab === 'summaryICN' ? 'สรุปภาพรวม ICN' : 'สรุปภาพรวม (ประเมินตนเอง)'} (ปรับตัวกรอง หรือดึงข้อมูลจาก Cloud)</div>
+                       <div className="mb-6 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50 text-amber-700 px-5 py-4 font-bold text-center print:hidden">ยังไม่มีข้อมูลสำหรับ{historyTab === 'summaryICN' ? 'สรุปภาพรวม ICN' : 'สรุปภาพรวม (ประเมินตนเอง)'} ตามตัวกรองนี้ — การ์ดด้านล่างยังกดปุ่มพรีวิว/บันทึกได้ (ปรับตัวกรอง หรือดึงข้อมูลจาก Cloud เพื่อให้มีค่า)</div>
                     )}
 
-                    {(historyTab === 'summary' || historyTab === 'summaryICN') && summaryStats && summaryStats.totalRecords > 0 && (
+                    {(historyTab === 'summary' || historyTab === 'summaryICN') && (
                         <div className="mt-2 pdf-no-break break-inside-avoid">
                             <div className="bg-[#314566] text-white px-8 py-5 rounded-3xl shadow-md mb-8 flex items-center gap-4 print:bg-transparent print:text-black print:border-none print:px-0 print:py-0 print:shadow-none">
                                 <PieChart className="w-9 h-9 text-[#16bba6] print:hidden"/> <h3 className="text-2xl font-black m-0 flex-1">สรุปภาพรวมโรงพยาบาล — {historyTab === 'summaryICN' ? 'การนิเทศโดย ICN' : 'การประเมินตนเอง'} <span className="text-base font-bold text-white/70">(อ้างอิงจากข้อมูลที่กรอง)</span></h3>
-                                {cardSaveBtn(`<div style="text-align:center; margin-bottom:14px;"><div style="font-size:17pt; font-weight:900; color:#32355c;">สรุปภาพรวมโรงพยาบาล</div><div style="font-size:12pt; color:#64748b; margin-top:2px;">${historyTab === 'summaryICN' ? 'การนิเทศโดย ICN' : 'การประเมินตนเอง'}</div></div>` + overviewCardsHTML(summaryStats), `สรุปภาพรวม_การ์ดสรุป_${_ts()}.pdf`)}
+                                {cardSaveBtn(`<div style="text-align:center; margin-bottom:14px;"><div style="font-size:17pt; font-weight:900; color:#32355c;">สรุปภาพรวมโรงพยาบาล</div><div style="font-size:12pt; color:#64748b; margin-top:2px;">${historyTab === 'summaryICN' ? 'การนิเทศโดย ICN' : 'การประเมินตนเอง'}</div></div>` + overviewCardsHTML(summaryView), `สรุปภาพรวม_การ์ดสรุป_${_ts()}.pdf`)}
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-10">
                                 <div className="bg-white rounded-3xl p-8 border-2 border-gray-200 flex flex-col items-center justify-center shadow-sm">
                                     <span className="text-slate-500 font-bold mb-3 text-sm text-center uppercase tracking-wide">จำนวนการประเมินทั้งหมด</span>
-                                    <span className="text-6xl font-black text-[#32355c]">{summaryStats.totalRecords} <span className="text-2xl font-bold text-slate-400">ครั้ง</span></span>
+                                    <span className="text-6xl font-black text-[#32355c]">{summaryView.totalRecords} <span className="text-2xl font-bold text-slate-400">ครั้ง</span></span>
                                 </div>
                                 <div className="bg-white rounded-3xl p-8 border-2 border-gray-200 flex flex-col items-center justify-center shadow-sm">
                                     <span className="text-slate-500 font-bold mb-3 text-sm text-center uppercase tracking-wide">จำนวนผู้รับการประเมินรวม</span>
-                                    <span className="text-6xl font-black text-[#32355c]">{summaryStats.totalPeople} <span className="text-2xl font-bold text-slate-400">คน/เหตุการณ์</span></span>
+                                    <span className="text-6xl font-black text-[#32355c]">{summaryView.totalPeople} <span className="text-2xl font-bold text-slate-400">คน/เหตุการณ์</span></span>
                                 </div>
                                 <div className="bg-[#16bba6]/10 rounded-3xl p-8 border-2 border-[#16bba6]/30 flex flex-col items-center justify-center shadow-sm print:bg-white print:border-gray-300">
                                     <span className="text-[#0d7a6c] font-bold mb-3 text-sm text-center uppercase tracking-wide print:text-gray-600">คะแนนเฉลี่ยรวมทุกประเภท</span>
-                                    <div className="flex items-baseline gap-2"><span className="text-6xl font-black text-[#238885] print:text-black">{fmtPct(summaryStats.overallAvg)}%</span></div>
-                                    <div className="w-full bg-white rounded-full h-3 mt-5 max-w-[180px] print:hidden"><div className="bg-[#238885] h-3 rounded-full" style={{width: `${fmtPct(summaryStats.overallAvg)}%`}}></div></div>
+                                    <div className="flex items-baseline gap-2"><span className="text-6xl font-black text-[#238885] print:text-black">{fmtPct(summaryView.overallAvg)}%</span></div>
+                                    <div className="w-full bg-white rounded-full h-3 mt-5 max-w-[180px] print:hidden"><div className="bg-[#238885] h-3 rounded-full" style={{width: `${fmtPct(summaryView.overallAvg)}%`}}></div></div>
                                 </div>
                             </div>
 
@@ -3984,14 +3987,14 @@
                             </div>
 
                             <div className="bg-white rounded-3xl shadow-sm border-2 border-gray-200 overflow-hidden mb-10">
-                                <div className="bg-slate-100 px-8 py-6 border-b-2 border-gray-200 font-black text-[#32355c] text-xl flex items-center gap-3 print:bg-gray-100 print:text-black"><Activity className="w-7 h-7 text-[#285c6c] print:hidden"/> <span className="flex-1">คะแนนเฉลี่ยแยกตามประเภทแบบประเมิน</span>{cardSaveBtn(barCardHtml('คะแนนเฉลี่ยแยกตามประเภทแบบประเมิน', '', summaryStats.typeAverages.map(s => ({ label: s.type, value: s.avg, count: s.count, people: s.peopleCount }))), `การ์ด_แยกตามประเภทแบบประเมิน_${_ts()}.pdf`)}</div>
+                                <div className="bg-slate-100 px-8 py-6 border-b-2 border-gray-200 font-black text-[#32355c] text-xl flex items-center gap-3 print:bg-gray-100 print:text-black"><Activity className="w-7 h-7 text-[#285c6c] print:hidden"/> <span className="flex-1">คะแนนเฉลี่ยแยกตามประเภทแบบประเมิน</span>{cardSaveBtn(barCardHtml('คะแนนเฉลี่ยแยกตามประเภทแบบประเมิน', '', summaryView.typeAverages.map(s => ({ label: s.type, value: s.avg, count: s.count, people: s.peopleCount }))), `การ์ด_แยกตามประเภทแบบประเมิน_${_ts()}.pdf`)}</div>
                                 <div className="p-6">
-                                    <VBarChart data={summaryStats.typeAverages.map(s => ({ label: s.type, value: s.avg, count: s.count, people: s.peopleCount }))} /><ChartLegend />
+                                    <VBarChart data={summaryView.typeAverages.map(s => ({ label: s.type, value: s.avg, count: s.count, people: s.peopleCount }))} /><ChartLegend />
                                 </div>
                             </div>
 
-                            {summaryStats.bundleAveragesByType && Object.keys(summaryStats.bundleAveragesByType).map(type => {
-                                const aggBundles = summaryStats.bundleAveragesByType[type];
+                            {summaryView.bundleAveragesByType && Object.keys(summaryView.bundleAveragesByType).map(type => {
+                                const aggBundles = summaryView.bundleAveragesByType[type];
                                 if (!aggBundles || Object.keys(aggBundles).length === 0) return null;
                                 const { mapping: mappingToUse, keys: keysToUse } = getBundleMappingForType(type);
                                 const checklist = dynamicChecklists ? (dynamicChecklists[type] || []) : [];
@@ -4012,20 +4015,20 @@
                                 );
                             })}
 
-                            {summaryStats.deptTypeAveragesByType && Object.keys(summaryStats.deptTypeAveragesByType).map(type => (
+                            {summaryView.deptTypeAveragesByType && Object.keys(summaryView.deptTypeAveragesByType).map(type => (
                             <div key={`deptType-${type}`} className="bg-white rounded-3xl shadow-sm border-2 border-gray-200 overflow-hidden mt-10 print:border-gray-400">
-                                <div className="bg-slate-100 px-8 py-6 border-b-2 border-gray-200 font-black text-[#32355c] text-xl flex items-center gap-3 print:bg-gray-100 print:text-black"><Building2 className="w-7 h-7 text-[#285c6c] print:hidden"/> <span className="flex-1">คะแนนเฉลี่ยแยกตามประเภทหน่วยงาน - {type}</span>{cardSaveBtn(barCardHtml(`คะแนนเฉลี่ยแยกตามประเภทหน่วยงาน - ${type}`, '', summaryStats.deptTypeAveragesByType[type].map(s => ({ label: s.deptType, value: s.avg, count: s.count, people: s.peopleCount }))), `การ์ด_ประเภทหน่วยงาน_${type}_${_ts()}.pdf`)}</div>
+                                <div className="bg-slate-100 px-8 py-6 border-b-2 border-gray-200 font-black text-[#32355c] text-xl flex items-center gap-3 print:bg-gray-100 print:text-black"><Building2 className="w-7 h-7 text-[#285c6c] print:hidden"/> <span className="flex-1">คะแนนเฉลี่ยแยกตามประเภทหน่วยงาน - {type}</span>{cardSaveBtn(barCardHtml(`คะแนนเฉลี่ยแยกตามประเภทหน่วยงาน - ${type}`, '', summaryView.deptTypeAveragesByType[type].map(s => ({ label: s.deptType, value: s.avg, count: s.count, people: s.peopleCount }))), `การ์ด_ประเภทหน่วยงาน_${type}_${_ts()}.pdf`)}</div>
                                 <div className="p-6">
-                                    <VBarChart data={summaryStats.deptTypeAveragesByType[type].map(s => ({ label: s.deptType, value: s.avg, count: s.count, people: s.peopleCount }))} /><ChartLegend />
+                                    <VBarChart data={summaryView.deptTypeAveragesByType[type].map(s => ({ label: s.deptType, value: s.avg, count: s.count, people: s.peopleCount }))} /><ChartLegend />
                                 </div>
                             </div>
                             ))}
 
-                            {summaryStats.deptAveragesByType && Object.keys(summaryStats.deptAveragesByType).map(type => (
+                            {summaryView.deptAveragesByType && Object.keys(summaryView.deptAveragesByType).map(type => (
                             <div key={type} className="bg-white rounded-3xl shadow-sm border-2 border-gray-200 overflow-hidden mt-10 print:border-gray-400">
-                                <div className="bg-slate-100 px-8 py-6 border-b-2 border-gray-200 font-black text-[#32355c] text-xl flex items-center gap-3 print:bg-gray-100 print:text-black"><Building2 className="w-7 h-7 text-[#285c6c] print:hidden"/> <span className="flex-1">คะแนนเฉลี่ยแยกตามหน่วยงาน - {type}</span>{cardSaveBtn(barCardHtml(`คะแนนเฉลี่ยแยกตามหน่วยงาน - ${type}`, '', summaryStats.deptAveragesByType[type].map(s => ({ label: s.department, value: s.avg, count: s.count, people: s.peopleCount }))), `การ์ด_หน่วยงาน_${type}_${_ts()}.pdf`)}</div>
+                                <div className="bg-slate-100 px-8 py-6 border-b-2 border-gray-200 font-black text-[#32355c] text-xl flex items-center gap-3 print:bg-gray-100 print:text-black"><Building2 className="w-7 h-7 text-[#285c6c] print:hidden"/> <span className="flex-1">คะแนนเฉลี่ยแยกตามหน่วยงาน - {type}</span>{cardSaveBtn(barCardHtml(`คะแนนเฉลี่ยแยกตามหน่วยงาน - ${type}`, '', summaryView.deptAveragesByType[type].map(s => ({ label: s.department, value: s.avg, count: s.count, people: s.peopleCount }))), `การ์ด_หน่วยงาน_${type}_${_ts()}.pdf`)}</div>
                                 <div className="p-6">
-                                    <VBarChart data={summaryStats.deptAveragesByType[type].map(s => ({ label: s.department, value: s.avg, count: s.count, people: s.peopleCount }))} /><ChartLegend />
+                                    <VBarChart data={summaryView.deptAveragesByType[type].map(s => ({ label: s.department, value: s.avg, count: s.count, people: s.peopleCount }))} /><ChartLegend />
                                 </div>
                             </div>
                             ))}
