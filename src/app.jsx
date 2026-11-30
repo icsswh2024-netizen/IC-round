@@ -4070,7 +4070,7 @@
                        </button>
                     </div>
                  </div>
-                 <div className="flex-1 w-full max-w-5xl mx-auto bg-slate-800 rounded-b-2xl p-0 flex justify-center shadow-inner overflow-y-auto">
+                 <div className="flex-1 w-full max-w-5xl mx-auto bg-slate-800 rounded-b-2xl p-0 flex justify-center shadow-inner overflow-auto">
                     <div id="pdf-preview-content" className="w-full" style={{ fontFamily: "'Sarabun', sans-serif" }}>
                         <div dangerouslySetInnerHTML={{ __html: pdfPreviewState.htmlContent }} />
                     </div>
