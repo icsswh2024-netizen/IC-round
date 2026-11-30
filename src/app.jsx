@@ -3359,7 +3359,7 @@
       const HistoryView = () => {
          const [loginUser, setLoginUser] = useState("");         const [loginPass, setLoginPass] = useState("");
          const [loginErr, setLoginErr] = useState("");
-         const [historyTab, setHistoryTab] = useState('records'); // เมนูย่อยหน้าประวัติ: 'records' | 'summary'
+         const [historyTab, setHistoryTab] = useState('summary'); // เริ่มต้นที่สรุปภาพรวม (ประเมินตนเอง) — เห็นการ์ดสรุป+ปุ่มพรีวิว/บันทึกทันที; 'records' | 'summary' | 'summaryICN' | 'items'
 
          const [filterYear, setFilterYear] = useState("all");
          const [filterStartMonth, setFilterStartMonth] = useState("all");
