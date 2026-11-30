@@ -2458,8 +2458,25 @@
             });
 
             const deptList = Object.values(deptStats).sort((a, b) => a.department.localeCompare(b.department, 'th'));
-            
-            return { standards, deptList, totalByStandard, grandTotal };
+
+            // คะแนนเฉลี่ยแยกตามแบบประเมิน (ภาพรวมทั้งโรงพยาบาล) + ค่าเฉลี่ยรวม
+            const typeAgg = {};
+            let allE = 0, allF = 0, allPeople = 0, allRecords = 0;
+            filteredForAllStandards.forEach(r => {
+                const t = r.assessmentType; if (!t || t === '-') return;
+                const secs = r.overallSummaryData && r.overallSummaryData.aggSectionScores;
+                let e = 0, f = 0;
+                if (secs && secs.length) secs.forEach(sec => (sec.items || []).forEach(it => { e += (it.done || 0); f += ((it.done || 0) + (it.notDone || 0)); }));
+                else { const gs = (r.overallSummaryData && r.overallSummaryData.grandSummary) || {}; e = parseFloat(gs.earnedScore) || 0; f = parseFloat(gs.fullScore) || 0; }
+                if (!typeAgg[t]) typeAgg[t] = { type: t, e: 0, f: 0, count: 0, people: 0 };
+                typeAgg[t].e += e; typeAgg[t].f += f; typeAgg[t].count += 1; typeAgg[t].people += (parseInt(r.numPeople) || 0);
+                allE += e; allF += f; allPeople += (parseInt(r.numPeople) || 0); allRecords += 1;
+            });
+            const typeAverages = Object.values(typeAgg).map(x => ({ label: x.type, value: x.f > 0 ? ((x.e / x.f) * 100).toFixed(2) : 0, count: x.count, people: x.people }));
+            typeAverages.sort((a, b) => { const ia = originalOrder.indexOf(a.label), ib = originalOrder.indexOf(b.label); if (ia !== -1 && ib !== -1) return ia - ib; if (ia !== -1) return -1; if (ib !== -1) return 1; return a.label.localeCompare(b.label, 'th'); });
+            const overall = { percent: allF > 0 ? ((allE / allF) * 100).toFixed(2) : 0, people: allPeople, records: allRecords, types: typeAverages.length, depts: deptList.length };
+
+            return { standards, deptList, totalByStandard, grandTotal, typeAverages, overall };
          }, [hospitalRecords, filterYear, filterStartMonth, filterEndMonth, filterDeptType, filterDept, filterRole, filterAssessor, dynamicChecklists, appSettings]);
 
          // --- ข้อมูลสรุปแยกเฉพาะมาตรฐาน 16-17 (แสดงแยกตามหน่วยงานและตำแหน่ง) ---
@@ -2779,7 +2796,7 @@
                      <div className="bg-[#16bba6]/15 text-[#238885] p-4 rounded-2xl shrink-0 self-start"><LayoutDashboard className="w-10 h-10" /></div>
                      <div className="flex-1">
                         <h3 className="text-xl md:text-2xl font-black text-[#285c6c] mb-1">โปรดเลือกแบบประเมินเพื่อดูผลการประเมิน</h3>
-                        <p className="text-slate-500 font-medium">เลือกแบบประเมินจากรายการ <b className="text-[#285c6c]">ด้านซ้าย</b> เพื่อแสดงคะแนนรวม ค่าเฉลี่ย และสรุป Bundle ของแบบประเมินนั้น ๆ — ด้านล่างนี้เป็นภาพรวมจำนวนผู้รับการประเมินทุกมาตรฐาน</p>
+                        <p className="text-slate-500 font-medium">ด้านล่างนี้เป็น <b className="text-[#285c6c]">สรุปภาพรวมคะแนนทุกแบบประเมินทั้งโรงพยาบาล</b> — เลือกแบบประเมินจากรายการ <b className="text-[#285c6c]">ด้านซ้าย</b> เพื่อเจาะดูคะแนนรวม ค่าเฉลี่ย และสรุป Bundle ของแบบประเมินนั้น ๆ</p>
                      </div>
                   </div>
                )}
@@ -2814,6 +2831,18 @@
                                 : <>คิดค่าเฉลี่ย/คะแนนรวม <u>เฉพาะหน่วยเสี่ยงที่กำหนดไว้ในแต่ละแบบประเมิน</u> ตามการตั้งค่าแอดมิน</>}</span>
                           </div>
                        )}
+                       {!dashType && crossTabStats.overall && crossTabStats.overall.records > 0 && (<>
+                       <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8 pdf-no-break">
+                          <div className="bg-[#285c6c]/10 p-6 rounded-3xl border-2 border-[#285c6c]/20 shadow-sm text-center print:bg-teal-50 print:border-teal-300"><span className="block text-[#285c6c] text-sm mb-2 font-bold uppercase tracking-wide">ร้อยละเฉลี่ยทั้งโรงพยาบาล</span><span className="text-5xl font-black text-[#238885]">{fmtPct(crossTabStats.overall.percent)}%</span></div>
+                          <div className="bg-white p-6 rounded-3xl border-2 border-gray-200 shadow-sm text-center print:border-gray-300"><span className="block text-slate-500 text-sm mb-2 font-bold uppercase tracking-wide">แบบประเมินที่ประเมิน</span><span className="text-5xl font-black text-[#314566]">{crossTabStats.overall.types}</span></div>
+                          <div className="bg-white p-6 rounded-3xl border-2 border-gray-200 shadow-sm text-center print:border-gray-300"><span className="block text-slate-500 text-sm mb-2 font-bold uppercase tracking-wide">จำนวนหน่วยงาน</span><span className="text-5xl font-black text-[#314566]">{crossTabStats.overall.depts}</span></div>
+                          <div className="bg-white p-6 rounded-3xl border-2 border-gray-200 shadow-sm text-center print:border-gray-300"><span className="block text-slate-500 text-sm mb-2 font-bold uppercase tracking-wide">ผู้รับประเมินรวม</span><span className="text-4xl font-black text-[#314566]">{crossTabStats.overall.people} <span className="text-lg text-slate-400">คน/เหตุการณ์</span></span></div>
+                       </div>
+                       <div className="bg-white rounded-3xl shadow-sm border-2 border-gray-200 overflow-hidden mb-10 pdf-no-break print:border-gray-400">
+                          <div className="bg-slate-100 px-6 md:px-8 py-5 border-b-2 border-gray-200 font-black text-[#32355c] text-lg md:text-xl flex items-center gap-3 print:bg-gray-100 print:text-black"><Activity className="w-7 h-7 text-[#16bba6] print:hidden"/> คะแนนเฉลี่ยการปฏิบัติ แยกตามแบบประเมิน (ทั้งโรงพยาบาล)</div>
+                          <div className="p-5 md:p-6"><VBarChart data={crossTabStats.typeAverages} /><ChartLegend /></div>
+                       </div>
+                       </>)}
                        {dashType && (<>
                        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-10 pdf-no-break">
                           <div className="bg-white p-6 rounded-3xl border-2 border-gray-200 shadow-sm text-center print:border-gray-300"><span className="block text-slate-500 text-sm mb-2 font-bold uppercase tracking-wide">จำนวนหน่วยงาน</span><span className="text-5xl font-black text-[#314566]">{totalDepts}</span></div>
