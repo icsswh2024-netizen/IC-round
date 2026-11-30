@@ -6501,12 +6501,12 @@ function App() {
     }), " Export Excel"), /*#__PURE__*/React.createElement("button", {
       onClick: handleGenerateHistoryPDF,
       disabled: isGeneratingPDF,
-      className: `text-white px-5 py-3 rounded-xl text-base flex items-center justify-center gap-2 transition-all font-black shadow-md hover:shadow-lg hover:brightness-110 ${isGeneratingPDF ? 'bg-slate-400 cursor-not-allowed' : 'bg-gradient-to-r from-[#16bba6] via-[#238885] to-[#285c6c]'}`
+      className: `flex items-center justify-center gap-2 px-8 py-3.5 text-white rounded-xl font-black text-lg shadow-lg transition-all hover:shadow-xl hover:brightness-110 ${isGeneratingPDF ? 'bg-slate-400 cursor-not-allowed' : 'bg-gradient-to-r from-[#16bba6] via-[#238885] to-[#285c6c]'}`
     }, /*#__PURE__*/React.createElement(Loader2, {
-      className: `w-5 h-5 animate-spin ${!isGeneratingPDF && 'hidden'}`
+      className: `w-6 h-6 animate-spin ${!isGeneratingPDF && 'hidden'}`
     }), /*#__PURE__*/React.createElement(FileText, {
-      className: `w-5 h-5 ${isGeneratingPDF && 'hidden'}`
-    }), " \u0E1E\u0E23\u0E35\u0E27\u0E34\u0E27 & \u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01 (PDF/JPG/\u0E1E\u0E34\u0E21\u0E1E\u0E4C)"), /*#__PURE__*/React.createElement("button", {
+      className: `w-6 h-6 ${isGeneratingPDF && 'hidden'}`
+    }), " \u0E1E\u0E23\u0E35\u0E27\u0E34\u0E27 & \u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01 (PDF / JPG / \u0E1E\u0E34\u0E21\u0E1E\u0E4C)"), /*#__PURE__*/React.createElement("button", {
       onClick: () => handleFetchBackup(false, false),
       disabled: isFetchingBackup,
       className: `text-white bg-[#238885] hover:bg-[#16bba6] px-5 py-3 rounded-xl text-base flex items-center justify-center gap-2 transition-colors font-bold shadow-md ${isFetchingBackup ? 'opacity-50 cursor-not-allowed' : ''}`
