@@ -170,8 +170,9 @@
         const t = String(type).trim().toUpperCase();
         if (t.includes('CAUTI')) return { mapping: CAUTI_BUNDLE_MAPPING, keys: ['H', 'A', 'R', 'M'] };
         if (t.includes('VAP')) return { mapping: VAP_BUNDLE_MAPPING, keys: ['W', 'H', 'A', 'P', 'O'] };
-        if (t.includes('MDRO ควบคุมพิเศษ') || t.includes('MDRO พิเศษ') || t.includes('MDRCOTORL') || t.includes('DROCONTORL')) return { mapping: MDRO_BUNDLE_MAPPING, keys: ['C', 'H', 'I', 'P', 'E'] };
-        if (t.includes('MDRO (ธรรมดา)') || t.includes('MDRO ธรรมดา')) return { mapping: MDRO_NORMAL_BUNDLE_MAPPING, keys: ['I', 'E', 'H', 'P', 'M'] };
+        if (t.includes('MDRO ควบคุมพิเศษ') || t.includes('MDRO พิเศษ') || t.includes('MDRCOTORL') || t.includes('DROCONTORL') || t.includes('MDROCONTORL')) return { mapping: MDRO_BUNDLE_MAPPING, keys: ['C', 'H', 'I', 'P', 'E'] };
+        // MDRO ธรรมดา: ชื่อแบบประเมินจริงในชีตคือ "MDRO" ล้วน (ข้อ 1–23) — ต้องมาหลังเช็ก MDRO ควบคุมพิเศษ/MDROcontorl ข้างบน
+        if (t.includes('MDRO (ธรรมดา)') || t.includes('MDRO ธรรมดา') || t.includes('MDRO')) return { mapping: MDRO_NORMAL_BUNDLE_MAPPING, keys: ['I', 'E', 'H', 'P', 'M'] };
         if (t.includes('5 MOMENT')) return { mapping: FIVE_MOMENT_BUNDLE_MAPPING, keys: ['M1', 'M2', 'M3', 'M4', 'M5'] };
         if (t.includes('7 STEP')) return { mapping: SEVEN_STEP_BUNDLE_MAPPING, keys: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'] };
         return { mapping: {}, keys: [] };
@@ -1866,8 +1867,8 @@
             })}
 
             {bundleScores && (
-              <section className={`bg-white rounded-3xl shadow-sm border-2 p-6 mt-5 pdf-no-break print:shadow-none print:border-gray-400 ${assessmentType==='CAUTI' ? 'border-pink-200' : assessmentType==='VAP' ? 'border-indigo-200' : assessmentType==='MDRO ควบคุมพิเศษ' || assessmentType==='MDRO (ธรรมดา)' ? 'border-cyan-200' : 'border-teal-200'}`}>
-                <h2 className={`text-2xl font-black mb-6 flex items-center gap-3 border-b-2 pb-4 print:border-gray-300 ${assessmentType==='CAUTI' ? 'text-pink-900 border-pink-100' : assessmentType==='VAP' ? 'text-indigo-900 border-indigo-100' : assessmentType==='MDRO ควบคุมพิเศษ' || assessmentType==='MDRO (ธรรมดา)' ? 'text-cyan-900 border-cyan-100' : 'text-teal-900 border-teal-100'}`}>
+              <section className={`bg-white rounded-3xl shadow-sm border-2 p-6 mt-5 pdf-no-break print:shadow-none print:border-gray-400 ${assessmentType==='CAUTI' ? 'border-pink-200' : assessmentType==='VAP' ? 'border-indigo-200' : String(assessmentType||'').toUpperCase().includes('MDRO') ? 'border-cyan-200' : 'border-teal-200'}`}>
+                <h2 className={`text-2xl font-black mb-6 flex items-center gap-3 border-b-2 pb-4 print:border-gray-300 ${assessmentType==='CAUTI' ? 'text-pink-900 border-pink-100' : assessmentType==='VAP' ? 'text-indigo-900 border-indigo-100' : String(assessmentType||'').toUpperCase().includes('MDRO') ? 'text-cyan-900 border-cyan-100' : 'text-teal-900 border-teal-100'}`}>
                   <Activity className="w-8 h-8" /> สรุป Bundle: คนที่/เหตุการณ์ที่ {pIndex + 1}
                 </h2>
                 <div className="flex flex-wrap justify-center gap-4">

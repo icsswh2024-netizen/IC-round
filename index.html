@@ -1085,11 +1085,12 @@ const getBundleMappingForType = type => {
     mapping: VAP_BUNDLE_MAPPING,
     keys: ['W', 'H', 'A', 'P', 'O']
   };
-  if (t.includes('MDRO ควบคุมพิเศษ') || t.includes('MDRO พิเศษ') || t.includes('MDRCOTORL') || t.includes('DROCONTORL')) return {
+  if (t.includes('MDRO ควบคุมพิเศษ') || t.includes('MDRO พิเศษ') || t.includes('MDRCOTORL') || t.includes('DROCONTORL') || t.includes('MDROCONTORL')) return {
     mapping: MDRO_BUNDLE_MAPPING,
     keys: ['C', 'H', 'I', 'P', 'E']
   };
-  if (t.includes('MDRO (ธรรมดา)') || t.includes('MDRO ธรรมดา')) return {
+  // MDRO ธรรมดา: ชื่อแบบประเมินจริงในชีตคือ "MDRO" ล้วน (ข้อ 1–23) — ต้องมาหลังเช็ก MDRO ควบคุมพิเศษ/MDROcontorl ข้างบน
+  if (t.includes('MDRO (ธรรมดา)') || t.includes('MDRO ธรรมดา') || t.includes('MDRO')) return {
     mapping: MDRO_NORMAL_BUNDLE_MAPPING,
     keys: ['I', 'E', 'H', 'P', 'M']
   };
@@ -3639,9 +3640,9 @@ function App() {
         className: "hidden print:block text-base font-bold text-black"
       }, (answers[pIndex] || {})[item.id] === 'DONE' ? '✔️ ปฏิบัติ' : (answers[pIndex] || {})[item.id] === 'NOT_DONE' ? '❌ ไม่ปฏิบัติ' : (answers[pIndex] || {})[item.id] === 'NA' ? '- NA' : '...')))));
     }), bundleScores && /*#__PURE__*/React.createElement("section", {
-      className: `bg-white rounded-3xl shadow-sm border-2 p-6 mt-5 pdf-no-break print:shadow-none print:border-gray-400 ${assessmentType === 'CAUTI' ? 'border-pink-200' : assessmentType === 'VAP' ? 'border-indigo-200' : assessmentType === 'MDRO ควบคุมพิเศษ' || assessmentType === 'MDRO (ธรรมดา)' ? 'border-cyan-200' : 'border-teal-200'}`
+      className: `bg-white rounded-3xl shadow-sm border-2 p-6 mt-5 pdf-no-break print:shadow-none print:border-gray-400 ${assessmentType === 'CAUTI' ? 'border-pink-200' : assessmentType === 'VAP' ? 'border-indigo-200' : String(assessmentType || '').toUpperCase().includes('MDRO') ? 'border-cyan-200' : 'border-teal-200'}`
     }, /*#__PURE__*/React.createElement("h2", {
-      className: `text-2xl font-black mb-6 flex items-center gap-3 border-b-2 pb-4 print:border-gray-300 ${assessmentType === 'CAUTI' ? 'text-pink-900 border-pink-100' : assessmentType === 'VAP' ? 'text-indigo-900 border-indigo-100' : assessmentType === 'MDRO ควบคุมพิเศษ' || assessmentType === 'MDRO (ธรรมดา)' ? 'text-cyan-900 border-cyan-100' : 'text-teal-900 border-teal-100'}`
+      className: `text-2xl font-black mb-6 flex items-center gap-3 border-b-2 pb-4 print:border-gray-300 ${assessmentType === 'CAUTI' ? 'text-pink-900 border-pink-100' : assessmentType === 'VAP' ? 'text-indigo-900 border-indigo-100' : String(assessmentType || '').toUpperCase().includes('MDRO') ? 'text-cyan-900 border-cyan-100' : 'text-teal-900 border-teal-100'}`
     }, /*#__PURE__*/React.createElement(Activity, {
       className: "w-8 h-8"
     }), " \u0E2A\u0E23\u0E38\u0E1B Bundle: \u0E04\u0E19\u0E17\u0E35\u0E48/\u0E40\u0E2B\u0E15\u0E38\u0E01\u0E32\u0E23\u0E13\u0E4C\u0E17\u0E35\u0E48 ", pIndex + 1), /*#__PURE__*/React.createElement("div", {
